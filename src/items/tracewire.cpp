@@ -74,36 +74,7 @@ QComboBox * TraceWire::createWidthComboBox(double m, QWidget * parent)
 
 bool TraceWire::collectExtraInfo(QWidget * parent, const QString & family, const QString & prop, const QString & value, bool swappingEnabled, QString & returnProp, QString & returnValue, QWidget * & returnWidget, bool & hide)
 {
-	if (prop.compare("width", Qt::CaseInsensitive) == 0) {
-		if (viewID() != ViewLayer::PCBView) {
-			// only in pcb view for now
-			hide = true;
-			return false;
-		}
-
-		returnProp = tr("width");
-		QComboBox * comboBox = createWidthComboBox(mils(), parent);
-		comboBox->setEnabled(swappingEnabled);
-		comboBox->setObjectName("infoViewComboBox");
-
-		// Group mode: if multiple wires are selected with differing widths, blank the combo
-		// (a chosen width still applies to all via changeWireWidthMils).
-		InfoGraphicsView * groupIgv = InfoGraphicsView::getInfoGraphicsView(this);
-		QList<Wire *> groupWires;
-		if ((groupIgv != nullptr) && groupIgv->collectSelectedWires(groupWires) > 1 && groupWires.contains(this)) {
-			bool mixed = false;
-			Q_FOREACH (Wire * w, groupWires) {
-				if (qAbs(w->mils() - mils()) >= 0.01) { mixed = true; break; }
-			}
-			if (mixed) comboBox->setCurrentIndex(-1);
-		}
-
-		connect(comboBox, SIGNAL(currentIndexChanged(int)), this, SLOT(widthEntry(int)));
-		returnWidget = comboBox;
-		returnValue = comboBox->currentText();
-
-		return true;
-	}
+	// the "width" property editor is handled by the base Wire class for all wire types
 
 	bool result =  ClipableWire::collectExtraInfo(parent, family, prop, value, swappingEnabled, returnProp, returnValue, returnWidget, hide);
 	if (prop.compare("layer") == 0 && (returnWidget != nullptr)) {

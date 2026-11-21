@@ -165,6 +165,7 @@ public:
 
 protected Q_SLOTS:
 	void colorEntry(int index);
+	void widthEntry(int index);
 	void setBandedProp(bool);
 
 public:

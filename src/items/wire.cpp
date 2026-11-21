@@ -45,6 +45,8 @@ later:
 
 #include "wire.h"
 
+#include "tracewire.h"
+
 #include <qmath.h>
 #include <QLineF>
 #include <QPen>
@@ -1655,9 +1657,34 @@ void Wire::setIgnoreSelectionChange(bool ignore) {
 bool Wire::collectExtraInfo(QWidget * parent, const QString & family, const QString & prop, const QString & value, bool swappingEnabled, QString & returnProp, QString & returnValue, QWidget * & returnWidget, bool & hide)
 {
 	if (prop.compare("width", Qt::CaseInsensitive) == 0) {
-		// don't display width property
-		hide = true;
-		return false;
+		if (getRatsnest()) {
+			// don't display width property for ratsnest lines
+			hide = true;
+			return false;
+		}
+
+		returnProp = tr("width");
+		QComboBox * comboBox = TraceWire::createWidthComboBox(mils(), parent);
+		comboBox->setEnabled(swappingEnabled);
+		comboBox->setObjectName("infoViewComboBox");
+
+		// Group mode: if multiple wires are selected with differing widths, blank the combo
+		// (a chosen width still applies to all via changeWireWidthMils).
+		InfoGraphicsView * groupIgv = InfoGraphicsView::getInfoGraphicsView(this);
+		QList<Wire *> groupWires;
+		if ((groupIgv != nullptr) && groupIgv->collectSelectedWires(groupWires) > 1 && groupWires.contains(this)) {
+			bool mixed = false;
+			Q_FOREACH (Wire * w, groupWires) {
+				if (qAbs(w->mils() - mils()) >= 0.01) { mixed = true; break; }
+			}
+			if (mixed) comboBox->setCurrentIndex(-1);
+		}
+
+		connect(comboBox, SIGNAL(currentIndexChanged(int)), this, SLOT(widthEntry(int)));
+		returnWidget = comboBox;
+		returnValue = comboBox->currentText();
+
+		return true;
 	}
 
 	if (prop.compare("color", Qt::CaseInsensitive) == 0) {
@@ -1738,6 +1765,20 @@ void Wire::colorEntry(int index) {
 	InfoGraphicsView * infoGraphicsView = InfoGraphicsView::getInfoGraphicsView(this);
 	if (infoGraphicsView != nullptr) {
 		infoGraphicsView->changeWireColor(color);
+	}
+}
+
+void Wire::widthEntry(int index) {
+	auto * comboBox = qobject_cast<QComboBox *>(sender());
+	if (comboBox == nullptr) return;
+	QString text = comboBox->itemText(index);
+
+	int w = TraceWire::widthEntry(text, sender());
+	if (w == 0) return;
+
+	InfoGraphicsView * infoGraphicsView = InfoGraphicsView::getInfoGraphicsView(this);
+	if (infoGraphicsView != nullptr) {
+		infoGraphicsView->changeWireWidthMils(QString::number(w));
 	}
 }
 

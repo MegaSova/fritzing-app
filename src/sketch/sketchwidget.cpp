@@ -7229,7 +7229,7 @@ void SketchWidget::changeWireWidthMils(const QString newWidthStr)
 	Q_FOREACH (QGraphicsItem * item, scene()->selectedItems()) {
 		Wire * wire = dynamic_cast<Wire *>(item);
 		if (!wire) continue;
-		if (!wire->getTrace()) continue;
+		if (wire->getRatsnest()) continue;
 
 		wires.append(wire);
 	}
