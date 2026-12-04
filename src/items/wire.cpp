@@ -62,6 +62,7 @@ later:
 #include <QApplication>
 #include <QCheckBox>
 #include <QHBoxLayout>
+#include <QLinearGradient>
 
 #include "../debugdialog.h"
 #include "../sketch/infographicsview.h"
@@ -153,6 +154,7 @@ Wire::Wire( ModelPart * modelPart, ViewLayer::ViewID viewID,  const ViewGeometry
 	: ItemBase(modelPart, viewID, viewGeometry, id, itemMenu)
 {
 	m_banded = false;
+	m_ribbon = false;
 	m_colorByLength = false;
 	m_bezier = nullptr;
 	m_displayBendpointCursor = m_canHaveCurve = true;
@@ -336,12 +338,44 @@ void Wire::paintBody(QPainter * painter, const QStyleOptionGraphicsItem * option
 		m_pen.setColor(colorForLength());
 	}
 
-	painter->setPen(m_pen);
-	if (painterPath.isEmpty()) {
-		painter->drawLine(getPaintLine());
+	if (m_ribbon) {
+		// ribbon cable: rainbow stripes across the wire width
+		QLineF paintLine = getPaintLine();
+		QPointF dir = paintLine.p2() - paintLine.p1();
+		double len = qSqrt(dir.x() * dir.x() + dir.y() * dir.y());
+		if (len > 0) {
+			QPointF normal(-dir.y() / len, dir.x() / len);
+			double halfW = m_pen.widthF() / 2.0;
+			static const QRgb RibbonRGB[10] = {
+				0x1a1a1a, 0x7b4b26, 0xd00000, 0xff8000, 0xffd800,
+				0x00a000, 0x0055d4, 0x8000ff, 0x808080, 0xf5f5f5
+			};
+			QLinearGradient gradient(paintLine.p1() - normal * halfW, paintLine.p1() + normal * halfW);
+			for (int i = 0; i < 10; i++) {
+				QColor c(RibbonRGB[i]);
+				gradient.setColorAt(i / 10.0, c);
+				gradient.setColorAt((i + 1) / 10.0, c);	// hard edge between conductors
+			}
+			QPen ribbonPen = m_pen;
+			ribbonPen.setBrush(QBrush(gradient));
+			ribbonPen.setCapStyle(Qt::FlatCap);
+			painter->setPen(ribbonPen);
+			if (painterPath.isEmpty()) {
+				painter->drawLine(paintLine);
+			}
+			else {
+				painter->drawPath(painterPath);
+			}
+		}
 	}
 	else {
-		painter->drawPath(painterPath);
+		painter->setPen(m_pen);
+		if (painterPath.isEmpty()) {
+			painter->drawLine(getPaintLine());
+		}
+		else {
+			painter->drawPath(painterPath);
+		}
 	}
 
 	if (m_banded) {
@@ -855,6 +889,7 @@ void Wire::writeGeometry(QXmlStreamWriter & streamWriter) {
 	streamWriter.writeAttribute("color", m_pen.brush().color().name());
 	streamWriter.writeAttribute("opacity", QString::number(m_opacity));
 	streamWriter.writeAttribute("banded", m_banded ? "1" : "0");
+	streamWriter.writeAttribute("ribbon", m_ribbon ? "1" : "0");
 	if (m_bezier != nullptr) m_bezier->write(streamWriter);
 	streamWriter.writeEndElement();
 }
@@ -877,6 +912,7 @@ void Wire::setExtras(QDomElement & element, InfoGraphicsView * infoGraphicsView)
 	}
 
 	m_banded = (element.attribute("banded", "") == "1");
+	m_ribbon = (element.attribute("ribbon", "") == "1");
 
 	setColorFromElement(element);
 	QDomElement bElement = element.firstChildElement("bezier");
@@ -1681,7 +1717,21 @@ bool Wire::collectExtraInfo(QWidget * parent, const QString & family, const QStr
 		}
 
 		connect(comboBox, SIGNAL(currentIndexChanged(int)), this, SLOT(widthEntry(int)));
-		returnWidget = comboBox;
+
+		auto * checkBox = new QCheckBox(tr("Ribbon cable"), parent);
+		checkBox->setChecked(m_ribbon);
+		checkBox->setEnabled(swappingEnabled);
+		checkBox->setObjectName("infoViewCheckBox");
+		connect(checkBox, SIGNAL(clicked(bool)), this, SLOT(setRibbonProp(bool)));
+
+		auto * frame = new QFrame(parent);
+		auto * hboxLayout = new QHBoxLayout;
+		hboxLayout->setContentsMargins(0, 0, 0, 0);
+		hboxLayout->addWidget(comboBox);
+		hboxLayout->addWidget(checkBox);
+		frame->setLayout(hboxLayout);
+
+		returnWidget = frame;
 		returnValue = comboBox->currentText();
 
 		return true;
@@ -2068,9 +2118,36 @@ void Wire::setBandedProp(bool banded) {
 	}
 }
 
+bool Wire::ribbon() {
+	return m_ribbon;
+}
+
+void Wire::setRibbon(bool ribbon) {
+	m_ribbon = ribbon;
+	QList<Wire *> chained;
+	QList<ConnectorItem *> ends;
+	collectChained(chained, ends);
+	Q_FOREACH (Wire * w, chained) {
+		w->m_ribbon = ribbon;
+		w->update();
+	}
+}
+
+void Wire::setRibbonProp(bool ribbon) {
+	InfoGraphicsView * infoGraphicsView = InfoGraphicsView::getInfoGraphicsView(this);
+	if (infoGraphicsView != nullptr) {
+		infoGraphicsView->setProp(this, "ribbon", tr("ribbon cable"), m_ribbon ? "Yes" : "No", ribbon ? "Yes" : "No", true);
+	}
+}
+
 void Wire::setProp(const QString & prop, const QString & value) {
 	if (prop.compare("banded", Qt::CaseInsensitive) == 0) {
 		setBanded(value == "Yes");
+		return;
+	}
+
+	if (prop.compare("ribbon", Qt::CaseInsensitive) == 0) {
+		setRibbon(value == "Yes");
 		return;
 	}
 

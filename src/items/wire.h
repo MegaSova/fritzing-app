@@ -156,6 +156,8 @@ public:
 	void setDisplayBendpointCursor(bool);
 	bool banded();
 	void setBanded(bool);
+	bool ribbon();
+	void setRibbon(bool);
 	void setProp(const QString & prop, const QString & value);
 	void setConnector0Rect();
 	void setConnector1Rect();
@@ -167,6 +169,7 @@ protected Q_SLOTS:
 	void colorEntry(int index);
 	void widthEntry(int index);
 	void setBandedProp(bool);
+	void setRibbonProp(bool);
 
 public:
 	static double STANDARD_TRACE_WIDTH;
@@ -256,6 +259,7 @@ protected:
 	class Bezier * m_bezier;
 	bool m_displayBendpointCursor;
 	bool m_banded;
+	bool m_ribbon;
 	bool m_colorByLength;
 
 public:
