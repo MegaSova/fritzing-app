@@ -26,8 +26,8 @@ along with Fritzing.  If not, see <http://www.gnu.org/licenses/>.
 
 #include <QComboBox>
 
-const int TraceWire::MinTraceWidthMils = 8;
-const int TraceWire::MaxTraceWidthMils = 128;
+const int TraceWire::MinTraceWidthMils = 4;   // about 0.1 mm
+const int TraceWire::MaxTraceWidthMils = 787; // about 20 mm
 
 /////////////////////////////////////////////////////////
 
@@ -50,7 +50,7 @@ QComboBox * TraceWire::createWidthComboBox(double m, QWidget * parent)
 	auto * intValidator = new QIntValidator(comboBox);
 	intValidator->setRange(MinTraceWidthMils, MaxTraceWidthMils);
 	comboBox->setValidator(intValidator);
-	comboBox->setToolTip(tr("Select from the dropdown, or type in any value from %1 to %2").arg(MinTraceWidthMils).arg(MaxTraceWidthMils));
+	comboBox->setToolTip(tr("Select from the dropdown, or type in any value from %1 to %2 mil (about 0.1 to 20 mm)").arg(MinTraceWidthMils).arg(MaxTraceWidthMils));
 
 	int ix = 0;
 	if (!Wire::widths.contains(m)) {

@@ -1317,7 +1317,7 @@ void Wire::initNames() {
 		RatDash << 2 << 2;
 	}
 
-	widths << 8 << 12 << 16 << 24 << 32 << 48;
+	widths << 8 << 12 << 16 << 24 << 32 << 48 << 64 << 100 << 200 << 400 << 787;
 	int i = 0;
 	widthTrans.insert(widths[i++], tr("super fine (8 mil)"));
 	widthTrans.insert(widths[i++], tr("extra thin (12 mil)"));
