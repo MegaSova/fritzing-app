@@ -62,7 +62,6 @@ later:
 #include <QApplication>
 #include <QCheckBox>
 #include <QHBoxLayout>
-#include <QLinearGradient>
 
 #include "../debugdialog.h"
 #include "../sketch/infographicsview.h"
@@ -339,32 +338,36 @@ void Wire::paintBody(QPainter * painter, const QStyleOptionGraphicsItem * option
 	}
 
 	if (m_ribbon) {
-		// ribbon cable: rainbow stripes across the wire width
+		// ribbon cable: crisp colored stripes across the wire width
 		QLineF paintLine = getPaintLine();
 		QPointF dir = paintLine.p2() - paintLine.p1();
 		double len = qSqrt(dir.x() * dir.x() + dir.y() * dir.y());
 		if (len > 0) {
-			QPointF normal(-dir.y() / len, dir.x() / len);
-			double halfW = m_pen.widthF() / 2.0;
 			static const QRgb RibbonRGB[10] = {
 				0x1a1a1a, 0x7b4b26, 0xd00000, 0xff8000, 0xffd800,
 				0x00a000, 0x0055d4, 0x8000ff, 0x808080, 0xf5f5f5
 			};
-			QLinearGradient gradient(paintLine.p1() - normal * halfW, paintLine.p1() + normal * halfW);
-			for (int i = 0; i < 10; i++) {
-				QColor c(RibbonRGB[i]);
-				gradient.setColorAt(i / 10.0, c);
-				gradient.setColorAt((i + 1) / 10.0, c);	// hard edge between conductors
-			}
+			QPointF normal(-dir.y() / len, dir.x() / len);
+			double w = m_pen.widthF();
+			int stripes = qBound(3, qFloor(w / 2.5), 10);
+			double stripeW = w / stripes;
 			QPen ribbonPen = m_pen;
-			ribbonPen.setBrush(QBrush(gradient));
+			ribbonPen.setStyle(Qt::SolidLine);
 			ribbonPen.setCapStyle(Qt::FlatCap);
-			painter->setPen(ribbonPen);
-			if (painterPath.isEmpty()) {
-				painter->drawLine(paintLine);
-			}
-			else {
-				painter->drawPath(painterPath);
+			ribbonPen.setWidthF(stripeW + 0.4);	// slight overlap to avoid antialias gaps
+			for (int i = 0; i < stripes; i++) {
+				double offset = (i + 0.5 - stripes / 2.0) * stripeW;
+				ribbonPen.setColor(QColor(RibbonRGB[i * 10 / stripes]));
+				painter->setPen(ribbonPen);
+				painter->save();
+				painter->translate(normal * offset);
+				if (painterPath.isEmpty()) {
+					painter->drawLine(paintLine);
+				}
+				else {
+					painter->drawPath(painterPath);
+				}
+				painter->restore();
 			}
 		}
 	}
